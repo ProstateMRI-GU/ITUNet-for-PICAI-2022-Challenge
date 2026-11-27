@@ -126,9 +126,9 @@ def make_data(
 
         seg_image = sitk.GetArrayFromImage(seg).astype(np.uint8)
         # seg_image[seg_image>0] = 1
-        seg_image[seg_image>3] = 3
-        if np.max(seg_image) == 0:
-            continue
+        seg_image[seg_image>1] = 1
+        #if np.max(seg_image) == 0:
+        #    continue
 
         in_1 = sitk.ReadImage(os.path.join(base_dir,path + '_0000.nii.gz'))
         in_2 = sitk.ReadImage(os.path.join(base_dir,path + '_0001.nii.gz'))

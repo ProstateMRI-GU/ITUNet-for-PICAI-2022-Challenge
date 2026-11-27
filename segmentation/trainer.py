@@ -2,6 +2,7 @@ import math
 import os
 import shutil
 import warnings
+import time
 
 import numpy as np
 import torch
@@ -194,6 +195,7 @@ class SemanticSeg(object):
         from segmentation.metrics import RunningDice
         run_dice = RunningDice(labels=range(self.num_classes),ignore_label=-1)
 
+        start=time.time()
         for step,sample in enumerate(train_loader):
 
             data = sample['image']
@@ -233,9 +235,11 @@ class SemanticSeg(object):
             torch.cuda.empty_cache()
 
             if self.global_step%10==0:
+                run_time=time.time()-start
+                start=time.time()
                 rundice, dice_list = run_dice.compute_dice() 
                 print("Category Dice: ", dice_list)
-                print('epoch:{}/{},step:{},train_loss:{:.5f},train_dice:{:.5f},run_dice:{:.5f},lr:{}'.format(epoch,self.n_epoch, step, loss.item(), dice.item(), rundice, optimizer.param_groups[0]['lr']))
+                print('epoch:{}/{},step:{},train_loss:{:.5f},train_dice:{:.5f},run_dice:{:.5f},lr:{},runtime: {:.1f}s'.format(epoch,self.n_epoch, step, loss.item(), dice.item(), rundice, optimizer.param_groups[0]['lr'],run_time))
                 # run_dice.init_op()
                 self.writer.add_scalars(
                   'data/train_loss_dice',{'train_loss':loss.item(),'train_dice':dice.item()},self.global_step

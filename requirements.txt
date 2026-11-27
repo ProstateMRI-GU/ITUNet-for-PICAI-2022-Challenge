@@ -1,11 +1,9 @@
 dataclasses
 jsonschema
-numpy
+numpy==1.26
 pydicom
 picai-prep==2.1.2
 efficientnet_pytorch
-scikit-image==0.20.0
-scikit-learn
 scipy
 SimpleITK
 tqdm

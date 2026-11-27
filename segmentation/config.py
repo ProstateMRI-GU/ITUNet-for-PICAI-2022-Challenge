@@ -43,7 +43,8 @@ INIT_TRAINER = {
   'ckpt_point':CKPT_POINT,
   'weight_path':WEIGHT_PATH,
   'use_fp16':False,
-  'transformer_depth': TRANSFORMER_DEPTH
+  'transformer_depth': TRANSFORMER_DEPTH,
+  'input_shape': (432,432),
  }
 #---------------------------------
 

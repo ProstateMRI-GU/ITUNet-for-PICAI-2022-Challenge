@@ -12,22 +12,24 @@ from segmentation.model import itunet_2d
 from segmentation.utils import get_weight_path
 
 
-def predict_process(test_path,config,base_dir):
+def predict_process(test_path,config,base_dir,removeslices):
     # get weight
     weight_path = get_weight_path(config.ckpt_path)
     print(weight_path)
 
     # get net
-    net = itunet_2d(n_channels=config.channels,n_classes=config.num_classes, image_size= tuple((384,384)), transformer_depth = 24)
+    net = itunet_2d(n_channels=config.channels,n_classes=config.num_classes, image_size= tuple((432,432)), transformer_depth = 24)
     checkpoint = torch.load(weight_path)
     net.load_state_dict(checkpoint['state_dict'])
 
     pred = []
     net = net.cuda()
     net.eval()
-
-    in_1 = sitk.ReadImage(os.path.join(base_dir,test_path + '_0000.nii.gz'))
-    in_2 = sitk.ReadImage(os.path.join(base_dir,test_path + '_0001.nii.gz'))
+    #same convention as for make_dataset.py
+    #in_1:T2; in_2:ADC in_3:hbv
+    #adc as in_2 as this is used in Picai data
+    in_1 = sitk.ReadImage(os.path.join(base_dir,test_path + '_0001.nii.gz'))
+    in_2 = sitk.ReadImage(os.path.join(base_dir,test_path + '_0003.nii.gz'))
     in_3 = sitk.ReadImage(os.path.join(base_dir,test_path + '_0002.nii.gz'))
 
     in_1 = sitk.GetArrayFromImage(in_1).astype(np.float32)
@@ -35,6 +37,28 @@ def predict_process(test_path,config,base_dir):
     in_3 = sitk.GetArrayFromImage(in_3).astype(np.float32)
 
     image = np.stack((in_1,in_2,in_3),axis=0)
+
+    if image.shape[-1] != 432:
+        print("Wrong Dimension: {} ({})".format(os.path.join(base_dir,test_path + '_0001.nii.gz'),
+                                                image.shape))
+        return None
+
+    if removeslices:
+        #remove slices with many zeros due to registration
+        #everything with more than 20% zeros are removed
+        #based on hbv image
+        #For too many removed slices return None
+        mask_slice=(np.sum(in_3==0,axis=(1,2))/np.size(in_3[0])*100)<20
+        num_slice_remove=np.sum(mask_slice==False)
+        num_slice=in_1.shape[0]
+        if num_slice_remove>num_slice//2:
+            print('Warning: Too many slices ({:d} of {:d})'
+                  'are removed for {} skipping'.format(num_slice_remove,num_slice,test_path))
+            return None
+        elif num_slice_remove>6:
+            print('Warning: Many slices ({:d} of {:d})'
+                  'are removed for {}'.format(num_slice_remove,num_slice,test_path))
+        image=image[:,mask_slice]
 
     with torch.no_grad():
         for i in range(image.shape[1]):
@@ -56,12 +80,21 @@ def predict_process(test_path,config,base_dir):
             pred.append(seg_output) 
     
     pred = np.concatenate(pred,axis=0).transpose((1,0,2,3))
+    if 1==1:
+        #add removed slices again
+        #removed slices are considered background
+        pred_tmp=np.zeros((2,*in_1.shape),dtype=pred.dtype)
+        pred_tmp[0]=1
+        #add predictions for slices in inference
+        pred_tmp[:,mask_slice]=pred
+        pred=pred_tmp
     return pred
 
 def save_npy(
     data_path: Union[Path, str],
     ckpt_path_base: Union[Path, str] = './new_ckpt/seg',
-    save_dir_base: Union[Path, str] = './segout'
+    save_dir_base: Union[Path, str] = './segout',
+    removeslices: bool = False,
 ):
     config = Config()
     for fold in range(1,6):
@@ -71,13 +104,17 @@ def save_npy(
         save_dir = os.path.join(save_dir_base, config.version, f'fold{fold}')
         if not os.path.exists(save_dir):
             os.makedirs(save_dir)
-        pathlist = ['_'.join(path.split('_')[:2]) for path in os.listdir(data_path)]
+        pathlist = [path.split('_')[0] for path in os.listdir(data_path)
+                    if 'nii.gz' in path]
         pathlist = list(set(pathlist))
 
         for path in pathlist:
-            pred = predict_process(path,config,data_path)
-            print(pred.shape)
-            np.save(os.path.join(save_dir,path+'.npy'),pred)
+            print(path)
+            pred = predict_process(path,config,data_path,removeslices)
+            if pred is not None:
+                print(pred.shape)
+                #only save lesion softmax
+                np.save(os.path.join(save_dir,path+'.npy'),pred[1])
 
 def vote_dir(datadir = None):
     config = Config()
@@ -88,7 +125,7 @@ def vote_dir(datadir = None):
         os.makedirs(outdir)
     path_list = list(os.listdir(os.path.join(datadir,'fold1')))
     for path in path_list:
-        re  = np.stack([np.load(os.path.join(datadir,'fold'+str(i),path))for i in range(1,6)],axis=0)
+        re  = np.stack([np.load(os.path.join(datadir,'fold'+str(i),path)) for i in range(1,6)],axis=0)
         re = np.mean(re,axis=0)
         np.save(os.path.join(outdir,path),re)
 
@@ -105,7 +142,6 @@ def postprecess(
     label_structure = np.ones((3, 3, 3))
     for path in path_list:
         temp = np.load(os.path.join(data_dir,path))
-        temp = temp[1]
         temp[temp<0.5] = 0
         from report_guided_annotation import extract_lesion_candidates
 
@@ -137,7 +173,7 @@ def postprecess(
     print(len(path_list))
             
 class Config:    
-    input_shape = (384,384)
+    input_shape = (432,432)
     channels = 3
     num_classes = 2
 

@@ -1,6 +1,7 @@
 import math
 import os
 import shutil
+import time
 
 import numpy as np
 import torch
@@ -224,8 +225,9 @@ class Classifier(object):
 
         train_loss = AverageMeter()
         train_acc = AverageMeter()
-
         for step, sample in enumerate(train_loader):
+            start=time.time()
+
 
             data = sample['image']
             target = sample['label']
@@ -256,9 +258,10 @@ class Classifier(object):
             train_acc.update(acc.item(), data.size(0))
 
             torch.cuda.empty_cache()
+            run_time=time.time()-start
 
-            print('epoch:{},step:{},train_loss:{:.5f},train_acc:{:.5f},lr:{}'
-                  .format(epoch, step, loss.item(), acc.item(), optimizer.param_groups[0]['lr']))
+            print('epoch:{},step:{},train_loss:{:.5f},train_acc:{:.5f},lr:{},runtime: {:.3f}'
+                  .format(epoch, step, loss.item(), acc.item(), optimizer.param_groups[0]['lr'],run_time))
 
             if self.global_step % 10 == 0:
                 self.writer.add_scalars(

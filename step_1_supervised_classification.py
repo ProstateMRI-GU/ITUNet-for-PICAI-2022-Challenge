@@ -51,7 +51,7 @@ def main():
 
     # update paths to preprocessed data directory
     pre_label_dict = {
-        preprocessed_dir / Path(path).relative_to("/output"): label
+        preprocessed_dir / Path(path).relative_to(output_dir): label
         for path, label in pre_label_dict.items()
     }
 
@@ -65,6 +65,11 @@ def main():
     acc_list = []
 
     for current_fold in args.folds:
+        if current_fold % 2 == 0:
+            INIT_TRAINER['device'] = "0"
+        else:
+            INIT_TRAINER['device'] = "1"
+
         print("=== Training Fold ", current_fold, " ===")
         classifier = Classifier(**INIT_TRAINER)
 

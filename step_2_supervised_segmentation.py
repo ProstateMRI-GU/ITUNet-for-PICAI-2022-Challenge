@@ -23,6 +23,12 @@ def main():
     parser.add_argument('--checkpointsdir', type=str, default="/checkpoints")
     parser.add_argument('--folds', type=int, nargs="+", default=(1, 2, 3, 4, 5),
                         help="Folds to train. Default: 1 2 3 4 5")
+    parser.add_argument('--batchsize', type=int, default=48,
+                        help="Batch size. Default: 48")
+    parser.add_argument('--nepochs', type=int, default=160,
+                        help="Number of Epochs. Default: 160")
+
+
 
     args, _ = parser.parse_known_args()
 
@@ -40,7 +46,6 @@ def main():
     print(f"output_dir: {output_dir}")
 
     # set training parameters
-    INIT_TRAINER['device'] = "0"
 
     path_list = (preprocessed_dir / "segmentation/segdata/data_2d").glob("*.hdf5")
     path_list = [str(path) for path in path_list]
@@ -49,6 +54,13 @@ def main():
 
     # Training with cross validation
     for current_fold in args.folds:
+        #if current_fold % 2 == 0:
+        #    INIT_TRAINER['device'] = "0"
+        #else:
+        #    INIT_TRAINER['device'] = "1"
+        INIT_TRAINER['device'] = "0"
+        INIT_TRAINER['n_epoch'] = args.nepochs
+        INIT_TRAINER['batch_size'] = args.batchsize
         print("=== Training Fold ", current_fold, " ===")
         segnetwork = SemanticSeg(**INIT_TRAINER)
         print(get_parameter_number(segnetwork.net))
