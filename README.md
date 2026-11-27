@@ -1,3 +1,9 @@
+This is a fork of the below algorith with modifications to run with G2 study data
+
+References:
+
+
+
 # ITUNet-for-PICAI-2022-Challenge
 
 This is the method used by Swangeese Team in PICAI2022 challenge.
