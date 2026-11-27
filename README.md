@@ -1,4 +1,4 @@
-This is a fork of the below algorith with modifications to run with G2 study data
+This is a fork of the below algorithm with modifications to run with G2 study data
 
 References:
 
